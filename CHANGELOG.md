@@ -6,6 +6,13 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Added
 
+- self-review loop as the core of the generated workspace (`docs/self-review-loop.md`): `영역/운영/오늘기록.md` (one row per finished task, blocker, operator correction, or new method), and a review that rates eight fixed items (record continuity, repeated corrections, rule form, honest checks, reading the source of truth, manual repetition, unused rules and tools, instruction weight), proposes at most three changes as `규칙 한 줄`·`자동 검사`·`자동화`·`빼기`, applies only approved ones, and checks their effect at the next review. A change that adds a rule names one rule to remove
+- `영역/운영/자가평가_기준.md`: the review order and rubric, read only during a review so `AGENTS.md` stays short
+- `영역/운영/점검기록.md` now holds three tables: metric comparison, self-review, and change proposals
+- `.soloandco/instruction-weight.mjs`: counts characters in `AGENTS.md`·`CLAUDE.md` against the size at generation (`instructionBaseline` in `.soloandco/config.json`, warns past 2x) and near-duplicate sentences across rule files and skills. Warn-only, always exits 0, and prints how many files and sentences it read
+- `.soloandco/hooks/pre-commit` runs the weight check on every commit after `git config core.hooksPath .soloandco/hooks`
+- `biweekly` in the interview `reviewCadence`
+
 - first-run question that offers the Notion template before generating folders, with `--start notion|folder` to answer it non-interactively
 - `docs/notion/template.md`: the Notion template as one importable file, four databases and three pages
 - `docs/notion/team-template.md`: a Notion work-log template for teams of five or fewer, two databases and instructions that make Claude record every instructed task before doing it
@@ -30,6 +37,10 @@ All notable changes are documented here. This project follows Semantic Versionin
 - check-in routine: `영역/운영/점검기록.md` (append-only comparison log) and a 「점검」 section in `AGENTS.md`. The cycle comes from the interview `reviewCadence` (shortest selected, monthly by default, off when all are false) and is written as one editable line. After onboarding the agent reminds once per session when a check is due; on 「점검」 it compares each metric with its previous dated value, records no-change cases too, and asks for reasons instead of guessing. No script
 
 ### Changed
+
+- the default review cycle is now 격주 (every two weeks) instead of monthly. Profiles that turned weekly, monthly, and quarterly off still get no cycle, and a profile that turns only biweekly off falls back to monthly
+- the detailed check-in rules moved from `AGENTS.md` to `영역/운영/자가평가_기준.md`; `AGENTS.md` keeps a pointer
+- with Notion on, finished tasks are logged only in the Notion task board; `영역/운영/오늘기록.md` keeps blockers, corrections, new methods, and numbers
 
 - the interview prompt moves to `prompts/interview.md` and runs inside Codex or Claude Code, which save the profile and run the generator; `source.provider`/`source.model` record the real tool and model, or `unknown`
 - the generated `doc-mcp.config.json` stores `workspace_root` as `..`, resolved against the config file, so the quote tool keeps working after the workspace folder is moved. Absolute roots in older configs still load

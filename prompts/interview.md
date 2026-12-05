@@ -58,7 +58,7 @@ The final JSON must include:
 - brand (only when the brand module is selected and real values were found)
 - primaryRevenueModels
 - coreEntities
-- reviewCadence
+- reviewCadence: booleans `weekly`, `biweekly`, `monthly`, `quarterly`. The shortest true one becomes the self-review cycle; with none true it is biweekly (monthly if `biweekly` is false). To turn scheduled reviews off, set all four to false
 - sensitiveData
 - currentWorkflow
 - biggestOperationalBottleneck

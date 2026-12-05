@@ -16,6 +16,7 @@
   "coreEntities": ["customers", "offers", "projects", "content"],
   "reviewCadence": {
     "weekly": true,
+    "biweekly": false,
     "monthly": true,
     "quarterly": false
   },

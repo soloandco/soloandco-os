@@ -74,6 +74,7 @@
       "type": "object",
       "properties": {
         "weekly": { "type": "boolean" },
+        "biweekly": { "type": "boolean" },
         "monthly": { "type": "boolean" },
         "quarterly": { "type": "boolean" }
       }

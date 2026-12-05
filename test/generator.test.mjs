@@ -187,28 +187,124 @@ test("interview profile is checked against the schema rules", () => {
     assert.throws(check({ modules: undefined }), /modules is required/);
     assert.throws(check({ modules: ["brand", "brand"] }), /must not repeat/);
     assert.throws(check({ reviewCadence: { weekly: "yes" } }), /reviewCadence\.weekly/);
+    assert.throws(check({ reviewCadence: { biweekly: "yes" } }), /reviewCadence\.biweekly/);
     assert.throws(check({ coreEntities: "고객" }), /coreEntities must be an array/);
   } finally {
     fs.rmSync(temporaryRoot, { recursive: true, force: true });
   }
 });
 
-test("check-in routine: one log table and a cycle written into AGENTS.md", () => {
-  assert.equal(reviewCycle(undefined), "월간");
-  assert.equal(reviewCycle({ reviewCadence: {} }), "월간");
+test("review cycle: biweekly by default, shortest selected wins, old all-off profiles stay off", () => {
+  assert.equal(reviewCycle(undefined), "격주");
+  assert.equal(reviewCycle({ reviewCadence: {} }), "격주");
   assert.equal(reviewCycle({ reviewCadence: { weekly: true, monthly: true } }), "주간");
+  assert.equal(reviewCycle({ reviewCadence: { biweekly: true, monthly: true } }), "격주");
+  assert.equal(reviewCycle({ reviewCadence: { monthly: true } }), "월간");
   assert.equal(reviewCycle({ reviewCadence: { quarterly: true } }), "분기");
   assert.equal(reviewCycle({ reviewCadence: { weekly: false, monthly: false, quarterly: false } }), "없음");
+  assert.equal(reviewCycle({ reviewCadence: { weekly: false, biweekly: false, monthly: false, quarterly: false } }), "없음");
+  assert.equal(reviewCycle({ reviewCadence: { biweekly: false } }), "월간");
+});
+
+test("self-review loop: daily log, rubric outside AGENTS.md, three review tables", () => {
   const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), "soloandco-review-test-"));
   const target = path.join(temporaryRoot, "workspace");
   try {
     generateWorkspace({ preset: "solo-founder", target, name: "Review Co", modules: [] });
-    const log = fs.readFileSync(path.join(target, "영역", "운영", "점검기록.md"), "utf8");
+    const read = (...parts) => fs.readFileSync(path.join(target, ...parts), "utf8");
+
+    const log = read("영역", "운영", "점검기록.md");
     assert(log.includes("| 점검일 | 지표 | 직전 기준일 | 지금 기준일 | 변화 | 이유 |"));
-    const agents = fs.readFileSync(path.join(target, "AGENTS.md"), "utf8");
-    assert.match(agents, /점검 주기: 월간/);
-    assert.match(agents, /새 자료 없음/);
-    assert(fs.readFileSync(path.join(target, "README.md"), "utf8").includes("영역/운영/점검기록.md"));
+    assert(log.includes("| 점검일 | 항목 | 신호 | 근거 |"));
+    assert(log.includes("| 점검일 | 개선안 | 형태 | 뺄 후보 | 상태 | 효과 |"));
+
+    const daily = read("영역", "운영", "오늘기록.md");
+    assert(daily.includes("| 날짜 | 종류 | 내용 | 근거 |"));
+    for (const kind of ["했다", "막혔다", "지적", "새로 해 봤다", "숫자"]) assert(daily.includes(`\`${kind}\``), kind);
+
+    const rubric = read("영역", "운영", "자가평가_기준.md");
+    for (const item of ["기록 연속성", "반복 지적", "규칙의 형태", "검사의 정직성", "정본 읽기", "손 반복", "군살", "지침 무게"]) {
+      assert(rubric.includes(`| ${item} |`), item);
+    }
+    assert.match(rubric, /새 자료 없음/);
+    assert.match(rubric, /뺄 후보/);
+
+    // The rubric is read only during a review; AGENTS.md keeps a pointer, not the rules themselves.
+    const agents = read("AGENTS.md");
+    assert.match(agents, /점검 주기: 격주/);
+    assert(agents.includes("영역/운영/자가평가_기준.md"));
+    assert(agents.includes("영역/운영/오늘기록.md"));
+    assert.doesNotMatch(agents, /새 자료 없음/);
+    assert.doesNotMatch(agents, /기록 연속성/);
+
+    const readme = read("README.md");
+    assert(readme.includes("영역/운영/점검기록.md"));
+    assert(readme.includes("영역/운영/오늘기록.md"));
+    assert(readme.includes("git config core.hooksPath .soloandco/hooks"));
+    assert(readme.includes("git add --chmod=+x .soloandco/hooks/pre-commit"));
+    assert.match(read(".soloandco", "hooks", "pre-commit"), /node \.soloandco\/instruction-weight\.mjs\nexit 0/);
+    if (process.platform !== "win32") {
+      assert.notEqual(fs.statSync(path.join(target, ".soloandco", "hooks", "pre-commit")).mode & 0o111, 0, "hook is executable");
+    }
+    assert.match(agents, /일을 끝냈을 때/);
+
+    // With Notion on, finished tasks go only to the Notion board, not to the daily log as well.
+    const notionTarget = path.join(temporaryRoot, "notion-workspace");
+    generateWorkspace({ preset: "solo-founder", target: notionTarget, name: "Notion Co", modules: [], notion: true });
+    const notionAgents = fs.readFileSync(path.join(notionTarget, "AGENTS.md"), "utf8");
+    assert.doesNotMatch(notionAgents, /일을 끝냈을 때/);
+    assert.match(notionAgents, /끝낸 일은 노션 업무 기록 표에만 적습니다/);
+  } finally {
+    fs.rmSync(temporaryRoot, { recursive: true, force: true });
+  }
+});
+
+test("instruction weight: a fresh workspace is clean, growth and duplicates warn without failing", () => {
+  const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), "soloandco-weight-test-"));
+  const target = path.join(temporaryRoot, "workspace");
+  const script = path.join(target, ".soloandco", "instruction-weight.mjs");
+  const run = () => {
+    const result = spawnSync(process.execPath, [script, "--json"], { encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+    return JSON.parse(result.stdout);
+  };
+  try {
+    generateWorkspace({ preset: "freelancer", target, name: "Weight Co", modules: ["brand"] });
+    const config = JSON.parse(fs.readFileSync(path.join(target, ".soloandco", "config.json"), "utf8"));
+    const fresh = run();
+    assert.equal(fresh.size, config.instructionBaseline.chars);
+    assert.equal(fresh.limit, config.instructionBaseline.chars * 2);
+    assert.equal(fresh.overLimit, false);
+    assert(fresh.filesChecked >= 4, "AGENTS, CLAUDE, rubric and the brand skill are read");
+    assert(fresh.sentencesChecked > 0);
+    assert.deepEqual(fresh.duplicates, []);
+
+    // An operator pastes a rule that the rubric already has, then keeps adding rules.
+    const agentsPath = path.join(target, "AGENTS.md");
+    const repeated = "같은 지표·같은 단위의 실적끼리만 비교합니다.";
+    const padding = "- 새 규칙 한 줄을 더했습니다. ".repeat(Math.ceil((config.instructionBaseline.chars * 1.2) / 16));
+    fs.appendFileSync(agentsPath, `\n- ${repeated}\n${padding}\n`, "utf8");
+    const grown = run();
+    assert.equal(grown.overLimit, true);
+    const pair = grown.duplicates.find((entry) => [entry.a.file, entry.b.file].includes("AGENTS.md")
+      && [entry.a.file, entry.b.file].includes("영역/운영/자가평가_기준.md"));
+    assert(pair, "the pasted rule is reported against the rubric");
+
+    // A BOM before the frontmatter must not turn frontmatter lines into counted sentences.
+    const rubricPath = path.join(target, "영역", "운영", "자가평가_기준.md");
+    const before = run().sentencesChecked;
+    fs.writeFileSync(rubricPath, String.fromCharCode(0xfeff) + fs.readFileSync(rubricPath, "utf8"), "utf8");
+    assert.equal(run().sentencesChecked, before);
+
+    // A broken workspace still exits 0, but says the check failed instead of looking clean.
+    fs.rmSync(agentsPath);
+    fs.mkdirSync(path.join(target, ".agents", "skills", "broken", "SKILL.md"), { recursive: true });
+    fs.mkdirSync(agentsPath);
+    const broken = run();
+    assert.equal(broken.error, undefined, "folders named like rule files are skipped, not read");
+    assert(broken.filesChecked >= 3);
+    fs.writeFileSync(path.join(target, ".soloandco", "config.json"), "{not json", "utf8");
+    assert.equal(run().limit, null);
   } finally {
     fs.rmSync(temporaryRoot, { recursive: true, force: true });
   }
