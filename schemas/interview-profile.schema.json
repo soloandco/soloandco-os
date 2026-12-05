@@ -70,6 +70,7 @@
       "type": "array",
       "items": { "type": "string" }
     },
+    "autoReview": { "type": "boolean" },
     "reviewCadence": {
       "type": "object",
       "properties": {

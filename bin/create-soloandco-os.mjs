@@ -8,7 +8,7 @@ const STARTS = ["notion", "folder"];
 
 function usage() {
   const manifest = loadManifest();
-  return `Solo & Co OS workspace generator\n\nUsage:\n  create-soloandco-os --preset <name> --target <path> [--name <workspace>] [--modules a,b] [--notion yes|no] [--dry-run]\n  create-soloandco-os --profile <interview-profile.json> --target <path> [--notion yes|no] [--dry-run]\n  create-soloandco-os --start notion|folder\n  create-soloandco-os --list\n\nStart:\n  notion             노션 템플릿으로 시작합니다. 설치가 필요 없습니다\n  folder             파일 기반 워크스페이스를 생성합니다\n\nNotion (파일 기반일 때):\n  yes                업무를 노션 표에 기록하고, 사업 자료는 폴더에 둡니다\n  no                 노션을 쓰지 않습니다\n  생략하면 터미널에서 한 번 묻고, 답할 수 없는 환경에서는 no 입니다\n\nPresets:\n${Object.entries(manifest.presets)
+  return `Solo & Co OS workspace generator\n\nUsage:\n  create-soloandco-os --preset <name> --target <path> [--name <workspace>] [--modules a,b] [--notion yes|no] [--auto-review yes|no] [--dry-run]\n  create-soloandco-os --profile <interview-profile.json> --target <path> [--notion yes|no] [--auto-review yes|no] [--dry-run]\n  create-soloandco-os --start notion|folder\n  create-soloandco-os --list\n\nStart:\n  notion             노션 템플릿으로 시작합니다. 설치가 필요 없습니다\n  folder             파일 기반 워크스페이스를 생성합니다\n\nNotion (파일 기반일 때):\n  yes                업무를 노션 표에 기록하고, 사업 자료는 폴더에 둡니다\n  no                 노션을 쓰지 않습니다\n  생략하면 터미널에서 한 번 묻고, 답할 수 없는 환경에서는 no 입니다\n\nAuto review (파일 기반일 때):\n  yes                Claude 데스크톱 예약 작업으로 점검을 자동 실행하는 절차와 설정 안내를 만듭니다\n  no                 「점검」이라고 말할 때만 점검합니다\n  생략하면 터미널에서 한 번 묻고(기본 yes), 답할 수 없는 환경에서는 no 입니다\n\nPresets:\n${Object.entries(manifest.presets)
     .map(([name, value]) => `  ${name.padEnd(18)} ${value.description}`)
     .join("\n")}\n\nModules:\n  ${Object.keys(manifest.modules).join(", ")}\n`;
 }
@@ -66,7 +66,28 @@ async function resolveNotion(explicit, profileValue, dryRun) {
   }
 }
 
-const valueOptions = new Set(["preset", "target", "name", "modules", "notion", "profile", "start"]);
+// Asked once at install. Default yes when someone can answer: the review loop is the core of the OS.
+// Without a terminal it stays off so scripted runs never get files nobody asked for.
+async function resolveAutoReview(explicit, profileValue, dryRun) {
+  if (typeof profileValue === "boolean" && explicit === undefined) return profileValue;
+  if (explicit !== undefined) {
+    if (explicit !== "yes" && explicit !== "no") throw new Error(`Unknown --auto-review value: ${explicit}`);
+    return explicit === "yes";
+  }
+  if (dryRun || !process.stdin.isTTY || !process.stdout.isTTY) return false;
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    const answer = await rl.question(
+      "점검을 주기마다 자동으로 돌릴까요? Claude 데스크톱 앱의 예약 작업으로 등록하는 안내를 함께 만듭니다. [Y/n] ",
+    );
+    const normalized = answer.trim().toLowerCase();
+    return normalized === "" || normalized === "y" || normalized === "yes";
+  } finally {
+    rl.close();
+  }
+}
+
+const valueOptions = new Set(["preset", "target", "name", "modules", "notion", "auto-review", "profile", "start"]);
 
 function parseArguments(argv) {
   const result = {};
@@ -110,12 +131,14 @@ async function main() {
   const interviewProfile = arguments_.profile ? loadProfile(arguments_.profile) : undefined;
   const modules = interviewProfile?.modules ?? arguments_.modules?.split(",").filter(Boolean) ?? [];
   const notion = await resolveNotion(arguments_.notion, interviewProfile?.notion, arguments_.dryRun);
+  const autoReview = await resolveAutoReview(arguments_["auto-review"], interviewProfile?.autoReview, arguments_.dryRun);
   const options = {
     preset: interviewProfile?.preset ?? arguments_.preset,
     name: interviewProfile?.workspaceName ?? arguments_.name,
     modules,
     profile: interviewProfile,
     notion,
+    autoReview,
     target: arguments_.target,
   };
 
@@ -131,6 +154,11 @@ async function main() {
     plan.notion
       ? "Notion: on. Import 영역/운영/노션_업무기록표.md into Notion, then put the table URL in .soloandco/config.json (notion.workLogUrl)\n"
       : "Notion: off\n",
+  );
+  process.stdout.write(
+    plan.autoReview
+      ? "Auto review: on. Register the weekly Claude desktop scheduled task by following 영역/운영/자동점검_설정.md\n"
+      : "Auto review: off. Say 「점검」 to run a review\n",
   );
 }
 

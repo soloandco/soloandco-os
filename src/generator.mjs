@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { autoReviewAgentsLine, writeAutoReviewFiles } from "./auto-review.mjs";
 import { frontmatter } from "./markdown.mjs";
 import {
   cadenceKeys,
@@ -61,8 +62,8 @@ function profileFieldErrors(profile) {
   if (typeof profile.workspaceName === "string" && profile.workspaceName.length > 100) {
     errors.push("workspaceName must be 100 characters or fewer");
   }
-  if (profile.notion !== undefined && typeof profile.notion !== "boolean") {
-    errors.push("notion must be true or false, not a string");
+  for (const field of ["notion", "autoReview"]) {
+    if (profile[field] !== undefined && typeof profile[field] !== "boolean") errors.push(`${field} must be true or false, not a string`);
   }
   for (const field of ["primaryRevenueModels", "coreEntities", "sensitiveData"]) {
     const value = profile[field];
@@ -105,7 +106,7 @@ function brandErrors(brand) {
   return errors;
 }
 
-export function buildPlan({ preset, name = "My Business OS", target = ".", modules = [], profile, notion = false }) {
+export function buildPlan({ preset, name = "My Business OS", target = ".", modules = [], profile, notion = false, autoReview = false }) {
   const manifest = loadManifest();
   const selected = manifest.presets[preset];
   if (!selected) {
@@ -132,6 +133,7 @@ export function buildPlan({ preset, name = "My Business OS", target = ".", modul
     modules,
     profile,
     notion: notion === true,
+    autoReview: autoReview === true,
     target: path.resolve(target),
     directories,
     tables: tableLocations[preset],
@@ -325,14 +327,14 @@ ${plan.notion ? notionReadmeSection() : ""}## 첫 10분
 7. 비밀번호·복구 코드·불필요한 개인정보는 저장하지 않습니다.
 8. 이 폴더를 git 저장소의 맨 위로 쓰면 \`git config core.hooksPath .soloandco/hooks\`와 \`git add --chmod=+x .soloandco/hooks/pre-commit\`을 한 번 실행합니다. 커밋할 때마다 규칙 파일이 무거워졌는지, 같은 문장이 여러 곳에 있는지 알려 줍니다(막지는 않습니다). 두 번째 명령은 윈도에서 만든 저장소를 맥·리눅스에서 받아도 검사가 돌게 합니다. 다른 컴퓨터에서 받으면 첫 명령만 다시 실행합니다.
 
-일하는 방식은 정해진 주기마다 「점검」으로 스스로 평가하고 고칩니다. 재료는 \`${selfReviewPaths.dailyLog}\`이고, 기준은 \`${selfReviewPaths.rubric}\`에 있습니다.
+일하는 방식은 정해진 주기마다 「점검」으로 스스로 평가하고 고칩니다. 재료는 \`${selfReviewPaths.dailyLog}\`이고, 기준은 \`${selfReviewPaths.rubric}\`에 있습니다.${plan.autoReview ? " 점검을 자동으로 돌리려면 `영역/운영/자동점검_설정.md`대로 Claude 데스크톱 앱에 예약 작업을 한 번 등록합니다." : ""}
 
 온보딩을 통과하기 전에는 홈페이지·콘텐츠·마케팅·영업 실행을 시작하지 않습니다. 생성 설정은 \`.soloandco/config.json\`에 있습니다.
 `;
 }
 
 function agentsMarkdown(plan) {
-  return `# ${plan.name}\n\n이 워크스페이스는 Solo & Co OS \`${plan.preset}\` 프리셋으로 생성되었습니다.\n\n> 이 파일이 AI 도구가 읽는 워크스페이스 규칙의 정본입니다. \`CLAUDE.md\`는 이 파일을 가리키는 포인터입니다.\n\n## 규칙과 스킬의 위치\n\n- 규칙은 이 파일에만 기록하고 \`CLAUDE.md\`에는 복사하지 않습니다.\n- 스킬의 정본은 \`.agents/skills/\`입니다. Codex는 이 폴더를 바로 읽습니다. 관련 작업 전에 그 안의 해당 \`SKILL.md\`를 읽습니다.\n- \`.claude/skills/\`에는 Claude Code가 찾도록 같은 이름의 포인터만 둡니다. 스킬은 \`.agents/skills/\`에서만 고칩니다.\n\n## 필수 온보딩 관문\n\n- 모든 세션은 루트의 \`onboarding.md\`를 먼저 읽고 \`node .soloandco/onboarding-check.mjs\`를 실행합니다.\n- 문서가 없거나 검사가 실패하면 다른 요청보다 온보딩을 먼저 안내합니다. 운영자에게 필수 값을 하나씩 확인받고 문서에 기록합니다.\n- 온보딩 완료 전 허용되는 작업은 온보딩 작성, 기존 자료 수집, 증거 위치 확인뿐입니다.\n- 온보딩 완료 전에는 홈페이지 카피·콘텐츠 원고·마케팅 캠페인·영업 제안·브랜드 메시지를 만들거나 확정하지 않습니다.\n- 값을 기존 문서에서 추정하지 않습니다. 운영자가 확인한 뒤 \`status: active\`로 바꾸고 검사 통과를 확인합니다.\n\n## 운영 규칙\n\n- 폴더 지도는 루트 \`README.md\` 한 곳에 둡니다. 폴더 안 파일이 10개를 넘을 때만 그 폴더에 \`index.md\`를 만듭니다.\n- 가격·연락처·고객·수치처럼 반복되는 기록은 README 「고정 표」의 파일에 한 줄씩 추가합니다. 같은 내용을 요약 문서로 따로 만들지 않습니다.\n- 파일은 목적으로 둡니다. 끝나는 날이 있는 일은 \`프로젝트/YYYY-MM-이름/\`, 계속 맡는 일은 \`영역/\`, 회사 사실(숫자·가격·연락처·결정·보고서)은 \`기업자료/\`에 둡니다.\n- 새로 받은 자료와 둘 곳을 모르는 파일은 \`기업자료/제공자료/\`에 넣습니다. 이름·형식은 바꾸지 않아도 됩니다.\n- 프로젝트가 끝나면 폴더째 \`보관/\`으로 옮깁니다. 지우지 않습니다.\n- 숫자(매출·고객 수·현금 등)는 \`기업자료/핵심지표.md\`에 기준일·출처와 함께 한 줄씩 더합니다. 다른 문서는 이 표를 인용합니다.\n${irAgentsLine(plan)}- 실제 수치가 없으면 \`unknown\`으로 기록합니다.\n- 활성 업무에는 담당자, 다음 행동, 재검토일을 기록합니다.\n- 고객·계약·정산 등 민감 정보는 공개 저장소에 올리지 않습니다.\n- 한 사실에는 하나의 정본만 두고 다른 문서에서는 링크합니다.\n\n${reviewAgentsSection(plan)}\n${plan.notion ? notionAgentsSection() : notionOffAgentsSection()}`;
+  return `# ${plan.name}\n\n이 워크스페이스는 Solo & Co OS \`${plan.preset}\` 프리셋으로 생성되었습니다.\n\n> 이 파일이 AI 도구가 읽는 워크스페이스 규칙의 정본입니다. \`CLAUDE.md\`는 이 파일을 가리키는 포인터입니다.\n\n## 규칙과 스킬의 위치\n\n- 규칙은 이 파일에만 기록하고 \`CLAUDE.md\`에는 복사하지 않습니다.\n- 스킬의 정본은 \`.agents/skills/\`입니다. Codex는 이 폴더를 바로 읽습니다. 관련 작업 전에 그 안의 해당 \`SKILL.md\`를 읽습니다.\n- \`.claude/skills/\`에는 Claude Code가 찾도록 같은 이름의 포인터만 둡니다. 스킬은 \`.agents/skills/\`에서만 고칩니다.\n\n## 필수 온보딩 관문\n\n- 모든 세션은 루트의 \`onboarding.md\`를 먼저 읽고 \`node .soloandco/onboarding-check.mjs\`를 실행합니다.\n- 문서가 없거나 검사가 실패하면 다른 요청보다 온보딩을 먼저 안내합니다. 운영자에게 필수 값을 하나씩 확인받고 문서에 기록합니다.\n- 온보딩 완료 전 허용되는 작업은 온보딩 작성, 기존 자료 수집, 증거 위치 확인뿐입니다.\n- 온보딩 완료 전에는 홈페이지 카피·콘텐츠 원고·마케팅 캠페인·영업 제안·브랜드 메시지를 만들거나 확정하지 않습니다.\n- 값을 기존 문서에서 추정하지 않습니다. 운영자가 확인한 뒤 \`status: active\`로 바꾸고 검사 통과를 확인합니다.\n\n## 운영 규칙\n\n- 폴더 지도는 루트 \`README.md\` 한 곳에 둡니다. 폴더 안 파일이 10개를 넘을 때만 그 폴더에 \`index.md\`를 만듭니다.\n- 가격·연락처·고객·수치처럼 반복되는 기록은 README 「고정 표」의 파일에 한 줄씩 추가합니다. 같은 내용을 요약 문서로 따로 만들지 않습니다.\n- 파일은 목적으로 둡니다. 끝나는 날이 있는 일은 \`프로젝트/YYYY-MM-이름/\`, 계속 맡는 일은 \`영역/\`, 회사 사실(숫자·가격·연락처·결정·보고서)은 \`기업자료/\`에 둡니다.\n- 새로 받은 자료와 둘 곳을 모르는 파일은 \`기업자료/제공자료/\`에 넣습니다. 이름·형식은 바꾸지 않아도 됩니다.\n- 프로젝트가 끝나면 폴더째 \`보관/\`으로 옮깁니다. 지우지 않습니다.\n- 숫자(매출·고객 수·현금 등)는 \`기업자료/핵심지표.md\`에 기준일·출처와 함께 한 줄씩 더합니다. 다른 문서는 이 표를 인용합니다.\n${irAgentsLine(plan)}- 실제 수치가 없으면 \`unknown\`으로 기록합니다.\n- 활성 업무에는 담당자, 다음 행동, 재검토일을 기록합니다.\n- 고객·계약·정산 등 민감 정보는 공개 저장소에 올리지 않습니다.\n- 한 사실에는 하나의 정본만 두고 다른 문서에서는 링크합니다.\n\n${reviewAgentsSection(plan)}${autoReviewAgentsLine(plan)}\n${plan.notion ? notionAgentsSection() : notionOffAgentsSection()}`;
 }
 
 // Claude Code auto-loads CLAUDE.md (not AGENTS.md), so ship a pointer file.
@@ -776,6 +778,7 @@ export function generateWorkspace(options) {
     generatedAt: date,
     onboarding: "blocked",
     notion: plan.notion ? { enabled: true, workLogUrl: null } : { enabled: false },
+    autoReview: plan.autoReview ? { enabled: true, tool: "claude-desktop" } : { enabled: false },
     interviewProfile: plan.profile ?? null,
     // instruction-weight.mjs warns when AGENTS.md + CLAUDE.md grow past twice this size.
     instructionBaseline: { chars: characterCount(agents) + characterCount(claude), files: ["AGENTS.md", "CLAUDE.md"] },
@@ -784,6 +787,7 @@ export function generateWorkspace(options) {
   fs.writeFileSync(path.join(configDirectory, "onboarding-check.mjs"), onboardingCheckScript(), "utf8");
   writeSelfReviewTools(target);
   if (plan.notion) writeNotionFiles(target, plan, date);
+  if (plan.autoReview) writeAutoReviewFiles(target, date);
   fs.writeFileSync(path.join(target, "onboarding.md"), onboardingMarkdown(plan, date), "utf8");
   fs.writeFileSync(path.join(target, "README.md"), readmeMarkdown(plan), "utf8");
   fs.writeFileSync(path.join(target, "AGENTS.md"), agents, "utf8");

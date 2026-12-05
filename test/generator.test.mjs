@@ -595,6 +595,95 @@ test("--notion rejects unknown values and a profile answer is used", () => {
   }
 });
 
+test("auto review: yes ships the procedure, the Claude setup guide and the approval rule; no ships none", () => {
+  const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), "soloandco-auto-review-"));
+  try {
+    const on = path.join(temporaryRoot, "on");
+    const run = spawnSync(process.execPath, [cliPath, "--preset", "solo-founder", "--target", on, "--auto-review", "yes"], {
+      encoding: "utf8",
+    });
+    assert.equal(run.status, 0, run.stderr);
+    assert.match(run.stdout, /Auto review: on/);
+    const read = (...parts) => fs.readFileSync(path.join(on, ...parts), "utf8");
+    assert.deepEqual(JSON.parse(read(".soloandco", "config.json")).autoReview, { enabled: true, tool: "claude-desktop" });
+
+    const procedure = read(".soloandco", "scheduled-review.md");
+    assert.match(procedure, /격주 13일/);
+    assert.match(procedure, /순서 5\(반영\)는 하지 않는다/);
+    assert.match(procedure, /상태를 `제안`으로/);
+    assert(procedure.includes("영역/운영/자가평가_기준.md"));
+
+    // The task holds one line that points at the procedure, the same line in every place it is shown.
+    const guide = read("영역", "운영", "자동점검_설정.md");
+    const instruction = "이 폴더의 .soloandco/scheduled-review.md 파일을 읽고 그대로 따른다.";
+    assert(guide.split(instruction).length - 1 >= 3, "paste-in request, manual steps and headless command");
+    assert.match(guide, /Only on this computer/);
+    assert.match(guide, /Accept edits/);
+    assert.match(guide, /Run now/);
+    // Inside double quotes a POSIX shell would run backticks as a command and drop the path.
+    const headless = guide.split("\n").find((line) => line.startsWith("claude -p "));
+    assert(headless && !headless.includes("`"), headless);
+    assert.doesNotMatch(headless, /Bash\(node \*\)/);
+
+    // The unattended run must never wait on a permission prompt, and may run nothing else.
+    const allow = JSON.parse(read(".claude", "settings.json")).permissions.allow;
+    assert.deepEqual(allow, [
+      "Bash(node .soloandco/onboarding-check.mjs)",
+      "Bash(node .soloandco/instruction-weight.mjs)",
+      "Bash(git log *)",
+    ]);
+    for (const rule of allow) assert(headless.includes(`"${rule}"`), rule);
+    assert.match(procedure, /세션 시작 안내와 질문.*하지 않는다/);
+    assert.match(procedure, /`제안`인 줄이 이미 있으면 새 개선안을 만들지 않는다/);
+    assert.match(procedure, /generatedAt/);
+
+    const agentsOn = read("AGENTS.md");
+    assert.match(agentsOn, /상태가 `제안`인 줄이 있으면 한 번에 보여 주고 승인을 묻습니다/);
+    assert.match(agentsOn, /순서 5대로 처리합니다/);
+    assert.match(agentsOn, /예약 점검 실행 중에는 이 안내를 하지 않고/);
+    assert(read("README.md").includes("영역/운영/자동점검_설정.md"));
+
+    const weight = spawnSync(process.execPath, [path.join(on, ".soloandco", "instruction-weight.mjs"), "--json"], { encoding: "utf8" });
+    assert.deepEqual(JSON.parse(weight.stdout).duplicates, []);
+
+    const off = path.join(temporaryRoot, "off");
+    const quiet = spawnSync(process.execPath, [cliPath, "--preset", "solo-founder", "--target", off], { encoding: "utf8" });
+    assert.equal(quiet.status, 0, quiet.stderr);
+    assert.match(quiet.stdout, /Auto review: off/);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(off, ".soloandco", "config.json"), "utf8")).autoReview.enabled, false);
+    assert(!fs.existsSync(path.join(off, ".soloandco", "scheduled-review.md")));
+    assert(!fs.existsSync(path.join(off, "영역", "운영", "자동점검_설정.md")));
+    assert(!fs.existsSync(path.join(off, ".claude", "settings.json")));
+    assert.doesNotMatch(fs.readFileSync(path.join(off, "AGENTS.md"), "utf8"), /예약 점검/);
+  } finally {
+    fs.rmSync(temporaryRoot, { recursive: true, force: true });
+  }
+});
+
+test("--auto-review rejects unknown values and a profile answer is used", () => {
+  const bad = spawnSync(process.execPath, [cliPath, "--preset", "freelancer", "--target", "x", "--auto-review", "maybe"], {
+    encoding: "utf8",
+  });
+  assert.notEqual(bad.status, 0);
+  assert.match(bad.stderr, /Unknown --auto-review value/);
+
+  const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), "soloandco-auto-review-profile-"));
+  try {
+    const profilePath = path.join(temporaryRoot, "profile.json");
+    const base = { schemaVersion: "0.2.0", workspaceName: "Profile Co", preset: "freelancer", modules: [] };
+    fs.writeFileSync(profilePath, JSON.stringify({ ...base, autoReview: "true" }));
+    assert.throws(() => loadProfile(profilePath), /autoReview must be true or false/);
+
+    fs.writeFileSync(profilePath, JSON.stringify({ ...base, autoReview: true }));
+    const target = path.join(temporaryRoot, "workspace");
+    const run = spawnSync(process.execPath, [cliPath, "--profile", profilePath, "--target", target], { encoding: "utf8" });
+    assert.equal(run.status, 0, run.stderr);
+    assert(fs.existsSync(path.join(target, ".soloandco", "scheduled-review.md")));
+  } finally {
+    fs.rmSync(temporaryRoot, { recursive: true, force: true });
+  }
+});
+
 test("cli rejects a misspelled option instead of ignoring it", () => {
   const cli = path.join(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")), "..", "bin", "create-soloandco-os.mjs");
   const result = spawnSync(process.execPath, [cli, "--notoin", "yes", "--preset", "solo-founder", "--target", "unused"], { encoding: "utf8" });
