@@ -448,38 +448,19 @@ test("localDate uses the local calendar day, not UTC", () => {
 
 for (const preset of ["solo-founder", "freelancer", "management-agency"]) {
   const [pricing, contacts, pipeline, counterpartyDir] = ["기업자료/가격.md", "기업자료/연락처.md", "영역/고객/고객목록.md", "영역/고객"];
-  test(`${preset} workspace ships record tables and a doc-mcp config that point at them`, async () => {
+  test(`${preset} workspace ships empty record tables in fixed places`, () => {
     const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), "soloandco-tables-test-"));
     const target = path.join(temporaryRoot, "workspace");
     try {
       generateWorkspace({ preset, target, name: "Table Co", modules: [] });
-      const configPath = path.join(target, ".soloandco", "doc-mcp.config.json");
-      const config = JSON.parse(fs.readFileSync(configPath, "utf8"));
-      assert.equal(config.pricing.path, pricing);
-      assert.equal(config.contacts.path, contacts);
-      assert.equal(config.counterparties.path, pipeline);
-      assert.equal(config.counterparties.dir, counterpartyDir);
-      assert.equal(config.issuer.display_name, "Table Co");
-
-      // the doc-mcp loader and table reader accept the generated files as they are
-      const { loadConfig } = await import("../packages/doc-mcp/src/config.mjs");
-      const { readPricing, readIssuer, readCounterparty } = await import("../packages/doc-mcp/src/workspace.mjs");
-      const loaded = loadConfig(configPath);
-      assert.deepEqual(readPricing(loaded), []);
-      assert.throws(() => readIssuer(loaded), /「담당」 값이 없다/);
-      assert.throws(() => readCounterparty(loaded, "없는 고객"), /상대를 찾지 못했다/);
+      for (const table of [pricing, contacts, pipeline]) assert(fs.existsSync(path.join(target, table)), table);
+      assert(fs.statSync(path.join(target, counterpartyDir)).isDirectory());
+      assert(!fs.existsSync(path.join(target, ".soloandco", "doc-mcp.config.json")));
 
       // no per-folder index stubs; empty folders keep a .gitkeep instead
       assert(!fs.existsSync(path.join(target, "기업자료", "index.md")));
       assert(fs.existsSync(path.join(target, "기업자료", "제공자료", ".gitkeep")));
 
-      // the quote tool keeps working after the workspace folder is moved
-      assert.equal(config.workspace_root, "..");
-      const moved = path.join(temporaryRoot, "moved");
-      fs.renameSync(target, moved);
-      const reloaded = loadConfig(path.join(moved, ".soloandco", "doc-mcp.config.json"));
-      assert.equal(reloaded.workspace_root, moved);
-      fs.renameSync(moved, target);
     } finally {
       fs.rmSync(temporaryRoot, { recursive: true, force: true });
     }

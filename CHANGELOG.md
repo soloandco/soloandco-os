@@ -4,6 +4,10 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ## [Unreleased]
 
+### Removed
+
+- the quote tool (`packages/doc-mcp`) and the `.soloandco/doc-mcp.config.json` it read. The pricing, contacts, and customer tables stay; an agent or a spreadsheet reads them directly, and the tool added an install step and a dependency for one document type
+
 ### Added
 
 - review report: every review ends with `영역/운영/점검리포트/<점검일>.md`, one page of at most 40 lines (decisions to make, effect of earlier changes, automations that need attention, three numbers). Proposals are asked through it, and the scheduled review writes it too

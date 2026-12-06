@@ -303,7 +303,7 @@ ${rows}
 
 ## 고정 표
 
-같은 형태로 반복되는 기록은 요약 문서가 아니라 아래 표에 한 줄씩 쌓습니다. 견적서 도구(\`packages/doc-mcp\`)는 가격·연락처·고객 표를 그대로 읽고, 설정은 \`.soloandco/doc-mcp.config.json\`에 미리 채워져 있습니다.
+같은 형태로 반복되는 기록은 요약 문서가 아니라 아래 표에 한 줄씩 쌓습니다. AI는 견적서·제안서를 만들 때 이 표의 값을 그대로 읽습니다.
 
 | 파일 | 담는 것 |
 |---|---|
@@ -531,8 +531,8 @@ const tableLocations = {
 function tableFileList(tables) {
   return [
     { path: tables.pricing, role: "상품별 가격" },
-    { path: tables.contacts, role: "견적서에 찍힐 담당자·이메일" },
-    { path: tables.pipeline, role: `고객 한 명당 한 줄. 견적서는 「폴더」 칸의 \`${tables.counterpartyDir}/<폴더>/\`에 저장됩니다` },
+    { path: tables.contacts, role: "견적서·제안서에 찍힐 담당자·이메일" },
+    { path: tables.pipeline, role: `고객 한 명당 한 줄. 고객별 자료는 「폴더」 칸의 \`${tables.counterpartyDir}/<폴더>/\`에 둡니다` },
     { path: tables.metrics, role: "매출·고객 수·현금 같은 숫자. 기준일·출처와 함께, 바뀌면 새 줄" },
     { path: tables.decisions, role: "결정과 이유. 최신이 위로" },
     { path: tables.dailyLog, role: "한 일·막힌 것·기다린 것·지적·새로 해 본 것. 자가 평가의 재료" },
@@ -544,10 +544,10 @@ function tableFileList(tables) {
 }
 
 function pricingMarkdown(date) {
-  return `${frontmatter({ type: "Table", title: "가격표", description: "상품별 가격. 견적서 도구가 읽는다", date })}
+  return `${frontmatter({ type: "Table", title: "가격표", description: "상품별 가격. 견적서·제안서가 읽는다", date })}
 # 가격표
 
-상품 하나에 한 줄. 「키」는 견적서를 만들 때 부르는 짧은 이름이다. 가격이 정해지지 않았으면 줄을 만들지 않는다.
+상품 하나에 한 줄. 「키」는 견적서·제안서에서 부르는 짧은 이름이다. 가격이 정해지지 않았으면 줄을 만들지 않는다.
 
 | 수치 | 키 | 값 | 정본 | 확인일 |
 |---|---|---|---|---|
@@ -558,7 +558,7 @@ function contactsMarkdown(date) {
   return `${frontmatter({ type: "Table", title: "대외 연락처", description: "견적서·제안서에 찍히는 담당자와 이메일", date })}
 # 대외 연락처
 
-견적서 도구는 「담당」과 「이메일」 두 줄을 읽는다. 비어 있으면 견적서를 만들지 않고 멈춘다.
+견적서·제안서는 「담당」과 「이메일」 두 줄을 읽는다. 비어 있으면 AI는 지어내지 않고 운영자에게 묻는다.
 
 | 항목 | 값 |
 |---|---|
@@ -578,33 +578,6 @@ function pipelineMarkdown(date, counterpartyDir) {
 | lead_id | 대상 | 단계 | 폴더 | 담당 | 다음 행동 | 재검토일 |
 |---|---|---|---|---|---|---|
 `;
-}
-
-function docMcpConfig(target, plan) {
-  const tables = plan.tables;
-  const brand = brandData(plan);
-  const accent = brand.colors[0]?.textHex ?? brand.colors[0]?.hex ?? "";
-  return {
-    // Relative to this config file (.soloandco/), so the workspace keeps working after it is moved.
-    workspace_root: "..",
-    pricing: {
-      path: tables.pricing,
-      fields: { metric: "수치", key: "키", value: "값", source: "정본", verified_at: "확인일" },
-    },
-    contacts: {
-      path: tables.contacts,
-      fields: { label: "항목", value: "값" },
-      lookup: { person: "담당", email: "이메일" },
-    },
-    counterparties: {
-      path: tables.pipeline,
-      fields: { id: "lead_id", name: "대상", stage: "단계", slug: "폴더" },
-      dir: tables.counterpartyDir,
-    },
-    issuer: { display_name: plan.name, business_number: "" },
-    brand: { accent, ink: "", font_family: brand.fonts.body ?? "" },
-    output: { filename: "quote-{name}-{date}.html" },
-  };
 }
 
 // Numbers every outward document quotes (IR, grant applications, reports). One row per value and date.
@@ -648,7 +621,6 @@ function writeTableFiles(target, plan, date) {
   write(tables.review, reviewLogMarkdown(date));
   writeSelfReviewFiles(target, plan, date);
   writeLinkedFolderFiles(target, plan, date);
-  write(".soloandco/doc-mcp.config.json", `${JSON.stringify(docMcpConfig(target, plan), null, 2)}\n`);
 }
 
 // ---------- Notion ----------
