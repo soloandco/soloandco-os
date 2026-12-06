@@ -1,0 +1,60 @@
+<!doctype html>
+<!-- Source for hero.ko.png (Korean version of card.html). Fictional data. Render with headless Chrome: --headless=new --hide-scrollbars --window-size=1280,640, scale factor 2 -->
+<html lang="ko"><head><meta charset="utf-8">
+<style>
+:root{--paper:#EEF1F5;--sheet:#FFFFFF;--ink:#1B2430;--muted:#5B6675;--line:#D9DEE6;--red:#D6453D;--green:#2E9E6A;--grey:#A3ACB8;--indigo:#3B4CCA}
+*{box-sizing:border-box;margin:0}
+body{font-family:"Segoe UI","Malgun Gothic",system-ui,sans-serif;color:var(--ink);background:var(--paper);word-break:keep-all;overflow-wrap:break-word}
+.stage{display:flex;gap:56px;align-items:center;padding:48px 56px;width:1280px;height:640px}
+.pitch{flex:1}
+.pitch .brand{font:600 18px "Cascadia Mono",Consolas,monospace;color:var(--indigo);letter-spacing:.02em}
+.pitch h1{font-size:50px;line-height:1.08;font-weight:700;margin:18px 0 22px;letter-spacing:-.02em}
+.pitch p{font-size:22px;line-height:1.45;color:var(--muted)}
+.pitch code{font:600 19px "Cascadia Mono",Consolas,monospace;background:var(--sheet);border:1px solid var(--line);padding:10px 14px;border-radius:8px;display:inline-block;margin-top:26px;color:var(--ink)}
+.sheet{background:var(--sheet);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 40px -24px rgba(27,36,48,.35);padding:26px 30px;width:600px}
+.head{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--line);padding-bottom:12px}
+.head b{font-size:20px}
+.head span{font:13px "Malgun Gothic",sans-serif;color:var(--muted)}
+.src{font-size:13px;color:var(--muted);margin:10px 0 16px}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 10px}
+.dec{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin-bottom:18px}
+.tag{font:600 11px "Malgun Gothic",sans-serif;color:var(--indigo);border:1px solid #C9CEF2;background:#F1F2FC;border-radius:5px;padding:3px 7px;align-self:start;margin-top:2px;white-space:nowrap}
+.dec div{font-size:15px;line-height:1.35}
+.dec small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+.sig{display:grid;grid-template-columns:1fr 1fr;gap:7px 24px}
+.sig span{font-size:14px;display:flex;align-items:center;gap:8px}
+.sig i{width:12px;height:12px;border-radius:50%;flex:none}
+.r{background:var(--red)}.g{background:var(--green)}.u{background:transparent;border:2px dashed var(--grey)}
+.legend{font-size:12px;color:var(--muted);margin-top:14px;display:flex;gap:16px}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend i{width:10px;height:10px;border-radius:50%;display:inline-block}
+</style></head>
+<body>
+<div class="stage">
+  <div class="pitch">
+    <div class="brand">solo &amp; co os</div>
+    <h1>AI와 일하는 방식,<br>기록으로 점검합니다.</h1>
+    <p>지난 Claude Code·Codex 대화와 커밋을 읽고 개선안을 최대 3개 냅니다. 승인한 것만 반영합니다.</p>
+    <code>npx github:soloandco/soloandco-os</code>
+  </div>
+  <div class="sheet">
+    <div class="head"><b>점검 리포트</b><span>2026-12-06 · 과거 기록</span></div>
+    <p class="src">이 컴퓨터에서 읽음: 대화 48회, 커밋 310개, 작업 기록 넉 달. 예시 데이터</p>
+    <h2>정할 것 · 3</h2>
+    <div class="dec">
+      <span class="tag">자동 검사</span><div>영상 완성 보고 전에 요청 목록과 대조<small>3주간 재작업 9건. 「다음엔 누락되지 않게」 두 번</small></div>
+      <span class="tag">자동화</span><div>아침마다 어젯밤 예약 글이 나갔는지 확인<small>빠진 글 2건을 시스템이 아니라 사람이 찾음</small></div>
+      <span class="tag">빼기</span><div>이 폴더와 상관없는 스킬 22개 빼기<small>매 세션 읽는 지침의 80%가 이 일과 무관</small></div>
+    </div>
+    <h2>10개 항목</h2>
+    <div class="sig">
+      <span><i class="r"></i>기록 연속성</span><span><i class="r"></i>반복 지적</span>
+      <span><i class="r"></i>사람 대기</span><span><i class="u"></i>규칙의 형태</span>
+      <span><i class="g"></i>검사의 정직성</span><span><i class="g"></i>정본 읽기</span>
+      <span><i class="r"></i>자동화 상태</span><span><i class="g"></i>손 반복</span>
+      <span><i class="u"></i>군살</span><span><i class="r"></i>지침 무게</span>
+    </div>
+    <div class="legend"><span><i class="r"></i>빨강: 고칠 것</span><span><i class="g"></i>초록: 근거 있고 괜찮음</span><span><i class="u" style="width:10px;height:10px"></i>모름: 근거 없음</span></div>
+  </div>
+</div>
+</body></html>
