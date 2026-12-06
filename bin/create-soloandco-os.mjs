@@ -160,6 +160,12 @@ async function main() {
       ? "Auto review: on. Register the weekly Claude desktop scheduled task by following 영역/운영/자동점검_설정.md\n"
       : "Auto review: off. Say 「점검」 to run a review\n",
   );
+  const linked = interviewProfile?.linkedFolders?.length ?? 0;
+  process.stdout.write(
+    linked
+      ? `Linked folders: ${linked} listed in 영역/운영/연결폴더.md. Run node .soloandco/folders.mjs link --all to leave a note in each\n`
+      : "Linked folders: none. Add code or video folders later with node .soloandco/folders.mjs link <path>\n",
+  );
 }
 
 main().catch((error) => {

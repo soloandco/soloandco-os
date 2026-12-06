@@ -41,6 +41,12 @@ Core interview areas:
 - What should be easier after 30 days of using the OS?
 - Which colors and fonts already appear on the user's site, deck, or business card?
 - Which colors, words, or images must never be used?
+- Which work happens in other folders: code repositories, video projects, content drafts? For each, get a short name, the kind, the full folder path on this computer, where finished files live (such as a drive link, for large video files), and whether the repository is public.
+
+Linked folder rules:
+1. Keep these folders where they are. Never suggest moving code or video into the workspace; the workspace lists them and the self-review reads their commit history.
+2. Ask for the real path. If the user does not know it, offer to look in their home folder and confirm each one with them before recording it.
+3. Record unknown visibility by leaving `public` out, not by guessing.
 
 Brand rules:
 1. Extract brand values from materials rather than asking. A website answers colors and fonts directly; read the stylesheet or describe what is visibly used.
@@ -56,6 +62,7 @@ The final JSON must include:
 - modules
 - notion (true or false, from question 0)
 - autoReview (true or false, from question 0)
+- linkedFolders (only when the user has work in other folders): `{ "name", "path", "kind": "development" | "video" | "content" | "other", "output"?, "public"? }`
 - brand (only when the brand module is selected and real values were found)
 - primaryRevenueModels
 - coreEntities
@@ -67,7 +74,7 @@ The final JSON must include:
 - source.model: your exact model ID if you know it; otherwise "unknown". Never guess
 - source.interviewedAt: YYYY-MM-DD
 
-Then ask the user where the workspace should live, run `node ./bin/create-soloandco-os.mjs --dry-run --profile interview-profile.json --target <path>`, show the planned folders, and run it again without `--dry-run` after the user agrees. Tell the user to open the new folder itself in Codex or Claude Code from now on. If `autoReview` is true, point them to `영역/운영/자동점검_설정.md` in the new folder; if you are running in the Claude Code desktop app and can create scheduled tasks, offer to register it for them with the values in that guide.
+Then ask the user where the workspace should live, run `node ./bin/create-soloandco-os.mjs --dry-run --profile interview-profile.json --target <path>`, show the planned folders, and run it again without `--dry-run` after the user agrees. Tell the user to open the new folder itself in Codex or Claude Code from now on. If `linkedFolders` is not empty, show the list and, after the user agrees, run `node .soloandco/folders.mjs link --all` inside the new workspace. It leaves an uncommitted `CLAUDE.local.md` note in each folder so sessions opened there log back to the workspace. If `autoReview` is true, point them to `영역/운영/자동점검_설정.md` in the new folder; if you are running in the Claude Code desktop app and can create scheduled tasks, offer to register it for them with the values in that guide.
 
 After the workspace is generated, do not start a homepage, content, marketing, sales, or brand deliverable. Open `onboarding.md`, ask the user for every missing required value without guessing, and update the file. Set `status: active` only after the user confirms the values. Run `node .soloandco/onboarding-check.mjs` inside the new workspace folder, not in this repository. Only after it prints `OK: onboarding complete` should you help the user write the first customer, project, or offer record.
 ```

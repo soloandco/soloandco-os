@@ -30,6 +30,7 @@ export const autoReviewInstruction = `이 폴더의 ${autoReviewPaths.procedure}
 export const autoReviewAllowedCommands = [
   "Bash(node .soloandco/onboarding-check.mjs)",
   "Bash(node .soloandco/instruction-weight.mjs)",
+  "Bash(node .soloandco/folders.mjs activity *)",
   "Bash(git log *)",
 ];
 
@@ -50,9 +51,10 @@ function procedureMarkdown(date) {
 이 문서는 사람이 없는 상태에서 예약 작업이 실행한다. 운영자에게 질문할 수 없으니 물어야 할 것은 남겨 두고 넘어간다.
 
 - \`AGENTS.md\`의 세션 시작 안내와 질문(온보딩 안내, 점검 알림, \`제안\` 승인 묻기)은 하지 않는다. 이 절차만 따른다.
-- 셸 명령은 아래 셋만 실행한다. 다른 명령이 필요하면 실행하지 않고 그 항목을 \`모름\`으로 적는다. 권한 질문을 띄우면 사람이 없어 멈춘다.
+- 셸 명령은 아래 넷만 실행한다. 다른 명령이 필요하면 실행하지 않고 그 항목을 \`모름\`으로 적는다. 권한 질문을 띄우면 사람이 없어 멈춘다. 연결 폴더의 커밋 이력은 \`folders.mjs activity\`로만 본다.
   - \`node .soloandco/onboarding-check.mjs\`
   - \`node .soloandco/instruction-weight.mjs\`
+  - \`node .soloandco/folders.mjs activity\`
   - \`git log --oneline --since=<지난 점검일>\`
 - 노션 같은 외부 도구는 부르지 않는다. 노션 연동을 켰다면 끝낸 일(\`했다\`)이 필요한 판정은 \`모름\`으로 적는다.
 
@@ -127,13 +129,13 @@ Code 탭에서 이 폴더를 열고 아래를 그대로 붙여 넣습니다.
 
 ## 권한
 
-사람이 없을 때 권한 질문이 뜨면 예약 작업은 거기서 멈춥니다. 그래서 점검에 필요한 명령 세 개만 이 폴더의 \`.claude/settings.json\`에 미리 허용해 두었습니다.
+사람이 없을 때 권한 질문이 뜨면 예약 작업은 거기서 멈춥니다. 그래서 점검에 필요한 명령 네 개만 이 폴더의 \`.claude/settings.json\`에 미리 허용해 두었습니다.
 
 ${autoReviewAllowedCommands.map((rule) => `- \`${rule}\``).join("\n")}
 
 - 이 허용은 이 폴더를 Code 탭에서 한 번 열어 신뢰(trust)한 뒤에만 적용됩니다. 「준비」의 두 번째 줄을 건너뛰면 허용이 무시되고 첫 실행에서 권한 질문이 뜹니다.
 - 파일 수정은 예약 작업의 권한 모드(**Accept edits**)가 맡습니다. 절차가 고치는 파일은 \`영역/운영/점검기록.md\` 하나입니다.
-- 그래도 실행 기록에 권한 질문이 보이면 그 실행에 들어가 **always allow**를 고릅니다. 절차는 위 세 명령 밖의 것을 실행하지 않고 \`모름\`으로 적게 되어 있으므로, 질문이 떴다면 절차를 고칠 일입니다.
+- 그래도 실행 기록에 권한 질문이 보이면 그 실행에 들어가 **always allow**를 고릅니다. 절차는 위 네 명령 밖의 것을 실행하지 않고 \`모름\`으로 적게 되어 있으므로, 질문이 떴다면 절차를 고칠 일입니다.
 
 ## 알아 둘 것
 

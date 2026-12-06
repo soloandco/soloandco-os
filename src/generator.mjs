@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { autoReviewAgentsLine, writeAutoReviewFiles } from "./auto-review.mjs";
+import { linkedFolderErrors, linkedFoldersPath, writeLinkedFolderFiles } from "./linked-folders.mjs";
 import { frontmatter } from "./markdown.mjs";
 import {
   cadenceKeys,
@@ -51,7 +52,7 @@ export function loadProfile(profilePath) {
     if (new Set(profile.modules).size !== profile.modules.length) errors.push("modules must not repeat");
   }
   errors.push(...profileFieldErrors(profile));
-  errors.push(...brandErrors(profile.brand));
+  errors.push(...brandErrors(profile.brand), ...linkedFolderErrors(profile.linkedFolders));
   if (errors.length) throw new Error(`Invalid interview profile:\n- ${errors.join("\n- ")}`);
   return profile;
 }
@@ -525,6 +526,7 @@ const recordTables = {
   decisions: "기업자료/결정기록.md",
   review: "영역/운영/점검기록.md",
   dailyLog: selfReviewPaths.dailyLog,
+  linkedFolders: linkedFoldersPath,
   pipeline: "영역/고객/고객목록.md",
   counterpartyDir: "영역/고객",
 };
@@ -543,6 +545,7 @@ function tableFileList(tables) {
     { path: tables.decisions, role: "결정과 이유. 최신이 위로" },
     { path: tables.dailyLog, role: "한 일·막힌 것·지적·새로 해 본 것. 자가 평가의 재료" },
     { path: tables.review, role: "지표 비교·일하는 방식 자가 평가·개선안. 점검마다 줄을 더함" },
+    { path: tables.linkedFolders, role: "밖에 두는 개발 저장소·영상 폴더 목록. 추가는 `node .soloandco/folders.mjs link <경로>`" },
   ];
 }
 
@@ -651,6 +654,7 @@ function writeTableFiles(target, plan, date) {
   write(tables.review, reviewLogMarkdown(date));
   write(tables.dailyLog, dailyLogMarkdown(date));
   write(selfReviewPaths.rubric, rubricMarkdown(date));
+  writeLinkedFolderFiles(target, plan, date);
   write(".soloandco/doc-mcp.config.json", `${JSON.stringify(docMcpConfig(target, plan), null, 2)}\n`);
 }
 

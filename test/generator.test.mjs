@@ -219,7 +219,7 @@ test("self-review loop: daily log, rubric outside AGENTS.md, three review tables
     assert(log.includes("| 점검일 | 개선안 | 형태 | 뺄 후보 | 상태 | 효과 |"));
 
     const daily = read("영역", "운영", "오늘기록.md");
-    assert(daily.includes("| 날짜 | 종류 | 내용 | 근거 |"));
+    assert(daily.includes("| 날짜 | 폴더 | 종류 | 내용 | 근거 |"));
     for (const kind of ["했다", "막혔다", "지적", "새로 해 봤다", "숫자"]) assert(daily.includes(`\`${kind}\``), kind);
 
     const rubric = read("영역", "운영", "자가평가_기준.md");
@@ -630,6 +630,7 @@ test("auto review: yes ships the procedure, the Claude setup guide and the appro
     assert.deepEqual(allow, [
       "Bash(node .soloandco/onboarding-check.mjs)",
       "Bash(node .soloandco/instruction-weight.mjs)",
+      "Bash(node .soloandco/folders.mjs activity *)",
       "Bash(git log *)",
     ]);
     for (const rule of allow) assert(headless.includes(`"${rule}"`), rule);
@@ -679,6 +680,169 @@ test("--auto-review rejects unknown values and a profile answer is used", () => 
     const run = spawnSync(process.execPath, [cliPath, "--profile", profilePath, "--target", target], { encoding: "utf8" });
     assert.equal(run.status, 0, run.stderr);
     assert(fs.existsSync(path.join(target, ".soloandco", "scheduled-review.md")));
+  } finally {
+    fs.rmSync(temporaryRoot, { recursive: true, force: true });
+  }
+});
+
+test("linked folders: profile rows at install, link leaves an uncommitted note, activity flags unlogged work", () => {
+  const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), "soloandco-linked-"));
+  const git = (cwd, ...args) => {
+    const result = spawnSync("git", args, { cwd, encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout;
+  };
+  try {
+    // A code repository with one commit and a remote URL that carries a token.
+    const repo = path.join(temporaryRoot, "app-code");
+    fs.mkdirSync(repo);
+    git(repo, "init", "-q");
+    fs.writeFileSync(path.join(repo, "AGENTS.md"), "# repo rules\n");
+    git(repo, "add", "-A");
+    git(repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "init");
+    git(repo, "remote", "add", "origin", "https://someone:secret-token@github.com/example/app-code.git");
+    const video = path.join(temporaryRoot, "launch-video");
+    fs.mkdirSync(video);
+
+    const profilePath = path.join(temporaryRoot, "profile.json");
+    fs.writeFileSync(profilePath, JSON.stringify({
+      schemaVersion: "0.2.0", workspaceName: "Linked Co", preset: "solo-founder", modules: [],
+      linkedFolders: [{ name: "launch-video", kind: "video", path: video, output: "drive: launch/final", public: false }],
+    }));
+    const target = path.join(temporaryRoot, "workspace");
+    const install = spawnSync(process.execPath, [cliPath, "--profile", profilePath, "--target", target], { encoding: "utf8" });
+    assert.equal(install.status, 0, install.stderr);
+    assert.match(install.stdout, /Linked folders: 1 listed/);
+    const tablePath = path.join(target, "영역", "운영", "연결폴더.md");
+    assert.match(fs.readFileSync(tablePath, "utf8"), /\| launch-video \| 영상 \| .+ \| \| 비공개 \| drive: launch\/final \| 안 함 \|/);
+    assert(fs.readFileSync(path.join(target, "README.md"), "utf8").includes("영역/운영/연결폴더.md"));
+    assert.match(fs.readFileSync(path.join(target, "AGENTS.md"), "utf8"), /연결폴더\.md/);
+
+    const folders = path.join(target, ".soloandco", "folders.mjs");
+    const run = (...args) => spawnSync(process.execPath, [folders, ...args], { encoding: "utf8" });
+    assert.equal(run("link", "--all").status, 0);
+    assert.match(fs.readFileSync(path.join(video, "CLAUDE.local.md"), "utf8"), /launch-video/);
+
+    const linked = run("link", repo, "--kind", "개발");
+    assert.equal(linked.status, 0, linked.stderr);
+    const table = fs.readFileSync(tablePath, "utf8");
+    assert.match(table, /\| app-code \| 개발 \|/);
+    assert(table.includes("https://github.com/example/app-code.git"));
+    assert(!table.includes("secret-token"), "tokens in remote URLs are never copied into the table");
+    assert.match(table, /\| launch-video \| 영상 \| .+ \| 설치됨 \|/);
+
+    // The note is loaded by Claude Code there, but never committed, and the repo's own rules stay.
+    const note = fs.readFileSync(path.join(repo, "CLAUDE.local.md"), "utf8");
+    assert(note.includes(target.split(path.sep).join("/")));
+    assert.equal(git(repo, "status", "--porcelain"), "");
+    assert.equal(fs.readFileSync(path.join(repo, "AGENTS.md"), "utf8"), "# repo rules\n");
+    // Linking again replaces the block instead of stacking a second one.
+    assert.equal(run("link", repo).status, 0);
+    assert.equal(fs.readFileSync(path.join(repo, "CLAUDE.local.md"), "utf8").split("soloandco-os:linked-folder start").length, 2);
+    assert.equal((fs.readFileSync(tablePath, "utf8").match(/\| app-code \|/g) ?? []).length, 1);
+
+    assert.notEqual(run("link", target).status, 0, "the workspace itself is never linked");
+    assert.notEqual(run("link", path.join(temporaryRoot, "missing")).status, 0);
+
+    const activity = () => JSON.parse(run("activity", "--since", "2000-01-01", "--json").stdout);
+    const before = activity();
+    assert.equal(before.folders, 2);
+    const code = before.results.find((entry) => entry.name === "app-code");
+    assert.equal(code.commits, 1);
+    assert.equal(code.status, "기록 누락 의심");
+    assert.equal(before.results.find((entry) => entry.name === "launch-video").status, "확인 못 함(git 아님)");
+
+    fs.appendFileSync(path.join(target, "영역", "운영", "오늘기록.md"), "| 2026-12-01 | app-code | 했다 | 로그인 화면 고침 | |\n");
+    const after = activity().results.find((entry) => entry.name === "app-code");
+    assert.equal(after.status, "기록 있음");
+    assert.equal(after.logged, 1);
+  } finally {
+    fs.rmSync(temporaryRoot, { recursive: true, force: true });
+  }
+});
+
+test("linked folders: helpers handle other drives, credentials, and keep user text", async () => {
+  const { isSameOrInside, safeRemoteUrl } = await import("../scripts/folders.mjs");
+  // A folder on D: is neither inside nor above a workspace on C:.
+  assert.equal(isSameOrInside("D:\\videos\\launch", "C:\\ws", path.win32), false);
+  assert.equal(isSameOrInside("C:\\ws", "D:\\videos\\launch", path.win32), false);
+  assert.equal(isSameOrInside("C:\\ws\\sub", "C:\\ws", path.win32), true);
+  assert.equal(isSameOrInside("C:\\ws", "C:\\", path.win32), true);
+  assert.equal(isSameOrInside("C:\\ws", "C:\\ws", path.win32), true);
+
+  for (const url of [
+    "https://u:secret@github.com/a/b.git",
+    "HTTPS://u:secret@github.com/a/b.git",
+    "ssh://u:secret@host/a/b.git",
+    "git+https://u:secret@host/a/b.git",
+    "https://u:se/cret@host/a/b.git",
+    "https://host/a/b.git?access_token=secret",
+  ]) {
+    assert(!safeRemoteUrl(url).includes("secret"), url);
+  }
+  assert.equal(safeRemoteUrl("git@github.com:a/b.git"), "git@github.com:a/b.git");
+  assert.equal(safeRemoteUrl("https://github.com/a/b.git"), "https://github.com/a/b.git");
+  assert.equal(safeRemoteUrl("not a url"), "");
+
+  const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), "soloandco-linked-edge-"));
+  try {
+    const target = path.join(temporaryRoot, "workspace");
+    generateWorkspace({ preset: "solo-founder", target, name: "Edge Co", modules: [] });
+    const folders = path.join(target, ".soloandco", "folders.mjs");
+    const run = (...args) => spawnSync(process.execPath, [folders, ...args], { encoding: "utf8" });
+
+    // Existing personal notes in CLAUDE.local.md survive linking and relinking.
+    const notes = path.join(temporaryRoot, "notes");
+    fs.mkdirSync(notes);
+    fs.writeFileSync(path.join(notes, "CLAUDE.local.md"), "my own note\r\n");
+    assert.equal(run("link", notes).status, 0);
+    assert.equal(run("link", notes).status, 0);
+    const note = fs.readFileSync(path.join(notes, "CLAUDE.local.md"), "utf8");
+    assert(note.startsWith("my own note"));
+    assert.equal(note.split("linked-folder start").length, 2);
+
+    // A tracked CLAUDE.local.md is never touched: the private path would show up in that repo.
+    const tracked = path.join(temporaryRoot, "tracked");
+    fs.mkdirSync(tracked);
+    spawnSync("git", ["init", "-q"], { cwd: tracked });
+    fs.writeFileSync(path.join(tracked, "CLAUDE.local.md"), "shared\n");
+    spawnSync("git", ["add", "-A"], { cwd: tracked });
+    assert.equal(run("link", tracked).status, 0);
+    assert.equal(fs.readFileSync(path.join(tracked, "CLAUDE.local.md"), "utf8"), "shared\n");
+    const tablePath = path.join(target, "영역", "운영", "연결폴더.md");
+    assert.match(fs.readFileSync(tablePath, "utf8"), /\| tracked \|.*커밋돼 있어 안 함 \|/);
+
+    // A hand-typed relative row is skipped instead of writing into the workspace.
+    fs.appendFileSync(tablePath, "| typed | 기타 | ../somewhere | | 모름 | | |\n");
+    assert.equal(run("link", "--all").status, 0);
+    assert(!fs.existsSync(path.join(target, "CLAUDE.local.md")));
+    assert.match(fs.readFileSync(tablePath, "utf8"), /\| typed \|.*경로 확인 필요 \|/);
+
+    // The default start date skips today's rows: they belong to the review in progress.
+    fs.appendFileSync(path.join(target, "영역", "운영", "점검기록.md"), `| 2026-01-05 | 월 매출 | | | 첫 측정 | |\n| ${localDate()} | 월 매출 | | | 같음 | |\n`);
+    assert.equal(JSON.parse(run("activity", "--json").stdout).since, "2026-01-05");
+  } finally {
+    fs.rmSync(temporaryRoot, { recursive: true, force: true });
+  }
+});
+
+test("linked folders in a profile are validated", () => {
+  const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), "soloandco-linked-profile-"));
+  const profilePath = path.join(temporaryRoot, "profile.json");
+  const base = { schemaVersion: "0.2.0", workspaceName: "P", preset: "freelancer", modules: [] };
+  const check = (linkedFolders) => {
+    fs.writeFileSync(profilePath, JSON.stringify({ ...base, linkedFolders }));
+    return () => loadProfile(profilePath);
+  };
+  const absolute = path.join(temporaryRoot, "repo");
+  try {
+    assert.doesNotThrow(check([{ name: "repo", path: absolute, kind: "development" }]));
+    assert.throws(check("repo"), /linkedFolders must be an array/);
+    assert.throws(check([{ name: "repo" }]), /linkedFolders\[0\]\.path is required/);
+    assert.throws(check([{ name: "repo", path: "relative/repo" }]), /must be an absolute path/);
+    assert.throws(check([{ name: "repo", path: absolute, kind: "code" }]), /kind must be one of/);
+    assert.throws(check([{ name: "a|b", path: absolute }]), /must not contain \|/);
+    assert.throws(check([{ name: "r", path: absolute }, { name: "r", path: absolute }]), /name must not repeat/);
   } finally {
     fs.rmSync(temporaryRoot, { recursive: true, force: true });
   }

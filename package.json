@@ -13,6 +13,7 @@
     "prompts/",
     "scripts/session-time.mjs",
     "scripts/instruction-weight.mjs",
+    "scripts/folders.mjs",
     "README.md",
     "LICENSE",
     "NOTICE"

@@ -71,6 +71,20 @@
       "items": { "type": "string" }
     },
     "autoReview": { "type": "boolean" },
+    "linkedFolders": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "path"],
+        "properties": {
+          "name": { "type": "string" },
+          "path": { "type": "string", "description": "Absolute path on the user's computer" },
+          "kind": { "enum": ["development", "video", "content", "other"] },
+          "output": { "type": "string", "description": "Where finished files live, such as a drive link" },
+          "public": { "type": "boolean" }
+        }
+      }
+    },
     "reviewCadence": {
       "type": "object",
       "properties": {
