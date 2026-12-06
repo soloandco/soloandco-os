@@ -4,6 +4,8 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-06
+
 ### Removed
 
 - the quote tool (`packages/doc-mcp`) and the `.soloandco/doc-mcp.config.json` it read. The pricing, contacts, and customer tables stay; an agent or a spreadsheet reads them directly, and the tool added an install step and a dependency for one document type

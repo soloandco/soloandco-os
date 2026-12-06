@@ -2,9 +2,11 @@
 
 [![test](https://github.com/soloandco/soloandco-os/actions/workflows/test.yml/badge.svg)](https://github.com/soloandco/soloandco-os/actions/workflows/test.yml)
 
+한국어 · [English](README.en.md)
+
 AI와 일하는 방식을 스스로 점검하고 고쳐 가게 만드는 오픈소스 Business OS입니다. 1인 창업자·프리랜서·매니지먼트 조직의 실제 업무 흐름을 인터뷰로 파악해 기록 폴더를 만들고, 그 기록으로 정해진 주기마다 일하는 방식을 평가합니다.
 
-> Status: `v0.1.0` experimental. 실제 사용자 인터뷰와 호환성 검증 전까지 구조가 변경될 수 있습니다.
+> Status: `v0.2.0` experimental. 실제 사용자 인터뷰와 호환성 검증 전까지 구조가 변경될 수 있습니다.
 
 ## 핵심: 스스로 점검하는 업무 루프
 

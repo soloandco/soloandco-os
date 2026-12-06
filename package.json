@@ -1,6 +1,6 @@
 {
   "name": "create-soloandco-os",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Interview-driven file-based Business OS generator for solo founders, freelancers, and management agencies",
   "type": "module",
   "bin": {
@@ -16,6 +16,7 @@
     "scripts/folders.mjs",
     "scripts/review-stats.mjs",
     "README.md",
+    "README.en.md",
     "LICENSE",
     "NOTICE"
   ],
