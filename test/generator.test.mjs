@@ -818,6 +818,13 @@ test("linked folders: helpers handle other drives, credentials, and keep user te
     assert(!fs.existsSync(path.join(target, "CLAUDE.local.md")));
     assert.match(fs.readFileSync(tablePath, "utf8"), /\| typed \|.*경로 확인 필요 \|/);
 
+    // Run through a linked path, like macOS where /var points to /private/var. The script must still
+    // notice it was started as a command.
+    const alias = path.join(temporaryRoot, "alias");
+    fs.symlinkSync(target, alias, process.platform === "win32" ? "junction" : "dir");
+    const viaAlias = spawnSync(process.execPath, [path.join(alias, ".soloandco", "folders.mjs"), "activity"], { encoding: "utf8" });
+    assert.match(viaAlias.stdout, /연결 폴더 \d+개/);
+
     // The default start date skips today's rows: they belong to the review in progress.
     fs.appendFileSync(path.join(target, "영역", "운영", "점검기록.md"), `| 2026-01-05 | 월 매출 | | | 첫 측정 | |\n| ${localDate()} | 월 매출 | | | 같음 | |\n`);
     assert.equal(JSON.parse(run("activity", "--json").stdout).since, "2026-01-05");

@@ -317,7 +317,16 @@ function printActivity(result) {
 // ---------- main ----------
 
 // Run only as a command, so tests can import the path and URL helpers.
-const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+// Compare real paths: on macOS the temp folder /var is a link to /private/var, and Node reports the
+// resolved path in import.meta.url but the typed one in argv.
+const realPath = (value) => {
+  try {
+    return fs.realpathSync(value);
+  } catch {
+    return path.resolve(value);
+  }
+};
+const isMain = Boolean(process.argv[1]) && realPath(process.argv[1]) === realPath(fileURLToPath(import.meta.url));
 const command = isMain ? args[0] : null;
 if (!isMain) {
   // imported
