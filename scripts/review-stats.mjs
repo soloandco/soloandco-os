@@ -112,10 +112,11 @@ const runGit = (gitArgs) => {
     return null;
   }
 };
+// The native realpath also expands Windows short names (C:\Users\RUNNER~1), which git never prints.
 const samePath = (a, b) => {
   const real = (value) => {
     try {
-      return fs.realpathSync(value);
+      return fs.realpathSync.native(value);
     } catch {
       return path.resolve(value);
     }
@@ -126,14 +127,17 @@ const samePath = (a, b) => {
 
 // true / false when git says so for this workspace; a string when it cannot be judged.
 function hookState() {
-  const top = runGit(["rev-parse", "--show-toplevel"]);
-  if (top === null) return "git 아님";
+  // Empty prefix means the workspace is the top of its repository. Asking git avoids comparing two
+  // spellings of the same path.
+  const prefix = runGit(["rev-parse", "--show-prefix"]);
+  if (prefix === null) return "git 아님";
   // A relative core.hooksPath is resolved against the top of the repository git is in. When that is
   // a parent folder, the workspace's own hook folder is not what runs.
-  if (!samePath(top, root)) return "상위 저장소 안";
+  if (prefix !== "") return "상위 저장소 안";
   const value = runGit(["config", "--get", "core.hooksPath"]);
   if (!value) return false;
-  return samePath(path.resolve(top, value), path.join(root, ".soloandco", "hooks"));
+  if (!path.isAbsolute(value)) return path.posix.normalize(value.replace(/\\/g, "/")).replace(/\/$/, "") === ".soloandco/hooks";
+  return samePath(value, path.join(root, ".soloandco", "hooks"));
 }
 
 function automations(today) {
