@@ -6,15 +6,7 @@ import { fileURLToPath } from "node:url";
 import { autoReviewAgentsLine, writeAutoReviewFiles } from "./auto-review.mjs";
 import { linkedFolderErrors, linkedFoldersPath, writeLinkedFolderFiles } from "./linked-folders.mjs";
 import { frontmatter } from "./markdown.mjs";
-import {
-  cadenceKeys,
-  dailyLogMarkdown,
-  reviewAgentsSection,
-  reviewCycle,
-  reviewLogMarkdown,
-  rubricMarkdown,
-  selfReviewPaths,
-} from "./self-review.mjs";
+import { cadenceKeys, reviewAgentsSection, reviewCycle, reviewLogMarkdown, selfReviewPaths, writeSelfReviewFiles } from "./self-review.mjs";
 
 export { reviewCycle };
 
@@ -328,7 +320,7 @@ ${plan.notion ? notionReadmeSection() : ""}## 첫 10분
 7. 비밀번호·복구 코드·불필요한 개인정보는 저장하지 않습니다.
 8. 이 폴더를 git 저장소의 맨 위로 쓰면 \`git config core.hooksPath .soloandco/hooks\`와 \`git add --chmod=+x .soloandco/hooks/pre-commit\`을 한 번 실행합니다. 커밋할 때마다 규칙 파일이 무거워졌는지, 같은 문장이 여러 곳에 있는지 알려 줍니다(막지는 않습니다). 두 번째 명령은 윈도에서 만든 저장소를 맥·리눅스에서 받아도 검사가 돌게 합니다. 다른 컴퓨터에서 받으면 첫 명령만 다시 실행합니다.
 
-일하는 방식은 정해진 주기마다 「점검」으로 스스로 평가하고 고칩니다. 재료는 \`${selfReviewPaths.dailyLog}\`이고, 기준은 \`${selfReviewPaths.rubric}\`에 있습니다.${plan.autoReview ? " 점검을 자동으로 돌리려면 `영역/운영/자동점검_설정.md`대로 Claude 데스크톱 앱에 예약 작업을 한 번 등록합니다." : ""}
+일하는 방식은 정해진 주기마다 「점검」으로 스스로 평가하고 고칩니다. 재료는 \`${selfReviewPaths.dailyLog}\`이고, 기준은 \`${selfReviewPaths.rubric}\`에 있습니다. 점검이 끝나면 \`${selfReviewPaths.reports}/\`에 정할 것만 모은 한 장이 남습니다.${plan.autoReview ? " 점검을 자동으로 돌리려면 `영역/운영/자동점검_설정.md`대로 Claude 데스크톱 앱에 예약 작업을 한 번 등록합니다." : ""}
 
 온보딩을 통과하기 전에는 홈페이지·콘텐츠·마케팅·영업 실행을 시작하지 않습니다. 생성 설정은 \`.soloandco/config.json\`에 있습니다.
 `;
@@ -543,8 +535,10 @@ function tableFileList(tables) {
     { path: tables.pipeline, role: `고객 한 명당 한 줄. 견적서는 「폴더」 칸의 \`${tables.counterpartyDir}/<폴더>/\`에 저장됩니다` },
     { path: tables.metrics, role: "매출·고객 수·현금 같은 숫자. 기준일·출처와 함께, 바뀌면 새 줄" },
     { path: tables.decisions, role: "결정과 이유. 최신이 위로" },
-    { path: tables.dailyLog, role: "한 일·막힌 것·지적·새로 해 본 것. 자가 평가의 재료" },
+    { path: tables.dailyLog, role: "한 일·막힌 것·기다린 것·지적·새로 해 본 것. 자가 평가의 재료" },
     { path: tables.review, role: "지표 비교·일하는 방식 자가 평가·개선안. 점검마다 줄을 더함" },
+    { path: selfReviewPaths.delegation, role: "AI가 묻지 않고 해도 되는 일과 범위. 운영자가 승인한 것만 더함" },
+    { path: selfReviewPaths.automations, role: "사람 없이 도는 예약 작업·스크립트·훅과 상태" },
     { path: tables.linkedFolders, role: "밖에 두는 개발 저장소·영상 폴더 목록. 추가는 `node .soloandco/folders.mjs link <경로>`" },
   ];
 }
@@ -652,8 +646,7 @@ function writeTableFiles(target, plan, date) {
   write(tables.pipeline, pipelineMarkdown(date, tables.counterpartyDir));
   write(tables.metrics, metricsMarkdown(date));
   write(tables.review, reviewLogMarkdown(date));
-  write(tables.dailyLog, dailyLogMarkdown(date));
-  write(selfReviewPaths.rubric, rubricMarkdown(date));
+  writeSelfReviewFiles(target, plan, date);
   writeLinkedFolderFiles(target, plan, date);
   write(".soloandco/doc-mcp.config.json", `${JSON.stringify(docMcpConfig(target, plan), null, 2)}\n`);
 }
@@ -665,20 +658,6 @@ function writeTableFiles(target, plan, date) {
 
 const notionWorkLogPath = "영역/운영/노션_업무기록표.md";
 const sessionTimeSource = path.join(sourceDirectory, "..", "scripts", "session-time.mjs");
-const instructionWeightSource = path.join(sourceDirectory, "..", "scripts", "instruction-weight.mjs");
-
-// Warn-only: the check prints and the hook always lets the commit through.
-const preCommitHook = `#!/bin/sh
-node ${selfReviewPaths.weightScript}
-exit 0
-`;
-
-function writeSelfReviewTools(target) {
-  fs.copyFileSync(instructionWeightSource, path.join(target, selfReviewPaths.weightScript));
-  const hook = path.join(target, selfReviewPaths.hook);
-  fs.mkdirSync(path.dirname(hook), { recursive: true });
-  fs.writeFileSync(hook, preCommitHook, { encoding: "utf8", mode: 0o755 });
-}
 
 // Same counting rule as instruction-weight.mjs: characters, not bytes.
 const characterCount = (text) => [...text].length;
@@ -789,7 +768,6 @@ export function generateWorkspace(options) {
   };
   fs.writeFileSync(path.join(configDirectory, "config.json"), `${JSON.stringify(configuration, null, 2)}\n`, "utf8");
   fs.writeFileSync(path.join(configDirectory, "onboarding-check.mjs"), onboardingCheckScript(), "utf8");
-  writeSelfReviewTools(target);
   if (plan.notion) writeNotionFiles(target, plan, date);
   if (plan.autoReview) writeAutoReviewFiles(target, date);
   fs.writeFileSync(path.join(target, "onboarding.md"), onboardingMarkdown(plan, date), "utf8");

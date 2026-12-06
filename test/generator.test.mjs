@@ -6,6 +6,7 @@ import { spawnSync } from "node:child_process";
 import test from "node:test";
 
 import { buildPlan, generateWorkspace, loadProfile, localDate, reviewCycle } from "../src/generator.mjs";
+import { kinds as statsKinds } from "../scripts/review-stats.mjs";
 
 test("management preset contains member management structure", () => {
   const plan = buildPlan({ preset: "management-agency", target: "generated-test" });
@@ -220,10 +221,11 @@ test("self-review loop: daily log, rubric outside AGENTS.md, three review tables
 
     const daily = read("영역", "운영", "오늘기록.md");
     assert(daily.includes("| 날짜 | 폴더 | 종류 | 내용 | 근거 |"));
-    for (const kind of ["했다", "막혔다", "지적", "새로 해 봤다", "숫자"]) assert(daily.includes(`\`${kind}\``), kind);
+    for (const kind of statsKinds) assert(daily.includes(`- \`${kind}\``), kind);
+    assert(fs.existsSync(path.join(target, "영역", "운영", "점검리포트", ".gitkeep")));
 
     const rubric = read("영역", "운영", "자가평가_기준.md");
-    for (const item of ["기록 연속성", "반복 지적", "규칙의 형태", "검사의 정직성", "정본 읽기", "손 반복", "군살", "지침 무게"]) {
+    for (const item of ["기록 연속성", "반복 지적", "사람 대기", "규칙의 형태", "검사의 정직성", "정본 읽기", "자동화 상태", "손 반복", "군살", "지침 무게"]) {
       assert(rubric.includes(`| ${item} |`), item);
     }
     assert.match(rubric, /새 자료 없음/);
@@ -234,6 +236,9 @@ test("self-review loop: daily log, rubric outside AGENTS.md, three review tables
     assert.match(agents, /점검 주기: 격주/);
     assert(agents.includes("영역/운영/자가평가_기준.md"));
     assert(agents.includes("영역/운영/오늘기록.md"));
+    assert.match(agents, /`영역\/운영\/위임목록.md`에 있는 일은 적힌 범위 안에서 묻지 않고/);
+    assert.match(agents, /예약 작업·스크립트·훅을 만들거나 끄면 `영역\/운영\/자동화목록.md`를 고칩니다/);
+    assert.match(agents, /운영자 답을 기다리며 멈췄을 때/);
     assert.doesNotMatch(agents, /새 자료 없음/);
     assert.doesNotMatch(agents, /기록 연속성/);
 
@@ -609,7 +614,7 @@ test("auto review: yes ships the procedure, the Claude setup guide and the appro
 
     const procedure = read(".soloandco", "scheduled-review.md");
     assert.match(procedure, /격주 13일/);
-    assert.match(procedure, /순서 5\(반영\)는 하지 않는다/);
+    assert.match(procedure, /순서 6\(반영\)은 하지 않는다/);
     assert.match(procedure, /상태를 `제안`으로/);
     assert(procedure.includes("영역/운영/자가평가_기준.md"));
 
@@ -629,6 +634,7 @@ test("auto review: yes ships the procedure, the Claude setup guide and the appro
     const allow = JSON.parse(read(".claude", "settings.json")).permissions.allow;
     assert.deepEqual(allow, [
       "Bash(node .soloandco/onboarding-check.mjs)",
+      "Bash(node .soloandco/review-stats.mjs *)",
       "Bash(node .soloandco/instruction-weight.mjs)",
       "Bash(node .soloandco/folders.mjs activity *)",
       "Bash(git log *)",
@@ -639,8 +645,14 @@ test("auto review: yes ships the procedure, the Claude setup guide and the appro
     assert.match(procedure, /generatedAt/);
 
     const agentsOn = read("AGENTS.md");
-    assert.match(agentsOn, /상태가 `제안`인 줄이 있으면 한 번에 보여 주고 승인을 묻습니다/);
-    assert.match(agentsOn, /순서 5대로 처리합니다/);
+    assert.match(agentsOn, /상태가 `제안`인 줄이 있으면 `영역\/운영\/점검리포트\/`의 가장 최근 리포트를 보여 주고 승인을 묻습니다/);
+    // Every run stamps its own automation row, so a stopped schedule shows up at the next review.
+    assert.match(procedure, /「예약 점검」 줄에서 「마지막 실행」을 오늘 날짜로/);
+    assert.match(procedure, /점검할 때가 아니어도 고친다/);
+    assert.match(procedure, /순서 1~5\(리포트까지\)/);
+    assert.match(read("영역", "운영", "자동화목록.md"), /\| 예약 점검 \| 예약 작업 \| 매주 \|/);
+    assert.match(agentsOn, /순서 6대로 처리합니다/);
+    assert.match(agentsOn, /「예약 점검」 줄이 `켜짐`인데 마지막 실행이 8일보다 오래됐으면/);
     assert.match(agentsOn, /예약 점검 실행 중에는 이 안내를 하지 않고/);
     assert(read("README.md").includes("영역/운영/자동점검_설정.md"));
 
@@ -656,6 +668,7 @@ test("auto review: yes ships the procedure, the Claude setup guide and the appro
     assert(!fs.existsSync(path.join(off, "영역", "운영", "자동점검_설정.md")));
     assert(!fs.existsSync(path.join(off, ".claude", "settings.json")));
     assert.doesNotMatch(fs.readFileSync(path.join(off, "AGENTS.md"), "utf8"), /예약 점검/);
+    assert.doesNotMatch(fs.readFileSync(path.join(off, "영역", "운영", "자동화목록.md"), "utf8"), /예약 점검/);
   } finally {
     fs.rmSync(temporaryRoot, { recursive: true, force: true });
   }
