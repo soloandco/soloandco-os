@@ -22,6 +22,7 @@ export const selfReviewPaths = {
   reports: "영역/운영/점검리포트",
   weightScript: ".soloandco/instruction-weight.mjs",
   statsScript: ".soloandco/review-stats.mjs",
+  historyScript: ".soloandco/history.mjs",
   hook: ".soloandco/hooks/pre-commit",
 };
 
@@ -174,6 +175,18 @@ export function rubricMarkdown(date) {
 5. **리포트.** 아래 「리포트」대로 \`점검리포트/<점검일>.md\` 한 장을 쓰고 운영자에게 보인다. 개선안은 이 리포트로 한 번에 묻는다.
 6. **반영.** 운영자가 승인한 것만 반영하고 상태를 \`반영\`으로 바꾼다. 거절한 것은 \`보류\`. 반영한 것은 \`기업자료/결정기록.md\`에도 적는다. 위임을 승인받았으면 [위임 목록](위임목록.md)에 줄을 더하고 승인일을 적는다.
 
+## 과거 기록으로 첫 점검
+
+오늘 기록이 비어 있는 첫 점검, 또는 운영자가 「과거 기록으로 점검」이라고 할 때 한다. 이 폴더에서 이미 쓴 Claude Code·Codex 대화, 커밋, 기존 작업 기록을 읽는다.
+
+1. 운영자에게 한 번에 묻는다: 그동안 AI와 일한 폴더(이 워크스페이스를 만들기 전에 쓰던 폴더), 시작일, 따로 쓰던 작업 기록 파일. 시작일 답이 없으면 30일 전이다.
+2. \`node .soloandco/history.mjs --folder <폴더,폴더> --since <시작일>\`을 실행한다. 이 워크스페이스에서만 일했으면 \`--folder\`를 뺀다. 작업 기록이 다른 파일에 있으면 \`--log <경로>\`를 붙인다.
+3. 지적 후보는 키워드로 고른 것이다. 스크립트가 출력한 발췌만 보고 실제 지적만 센다. 대화 파일(\`~/.claude\`, \`~/.codex\`)을 직접 열지 않고, [메일]·[토큰]·[가림] 같은 가림 표시를 원래 값으로 되살리지 않는다. 예약 작업과 보조 에이전트 대화는 스크립트가 이미 뺐다.
+4. 아래 「항목」대로 판정하고 「리포트」 형식으로 \`점검리포트/<점검일>-과거기록.md\`를 쓴다. 맨 위에 읽은 폴더·대화 수·기간을, 맨 아래에 「이 점검이 못 본 것」을 적는다.
+5. 오늘 기록에 과거 줄을 채워 넣지 않는다. 추정한 줄이 기록에 들어가면 다음 점검이 그것을 사실로 읽는다. 점검기록에는 평소처럼 자가 평가와 개선안 줄을 더한다.
+6. 인용은 리포트 전체에서 10개 이하, 운영자 말과 AI 말 모두 하나에 80자 이내다. 사람·고객·회사 이름은 역할(고객 A, 멤버)로 바꿔 적는다. 대화 원문을 파일로 남기지 않는다.
+7. 발췌는 지금 점검을 돌리는 AI의 회사로 전송된다(Claude로 돌리면 Codex 대화 발췌도 Anthropic으로 간다). 이 리포트는 공개 저장소에 올리지 않는다.
+
 ## 지표 비교
 
 - \`기업자료/핵심지표.md\`의 지표마다 기준일이 가장 최근인 값과 그 직전 값을 비교해 지표당 한 줄을 더한다.
@@ -254,7 +267,7 @@ export function writeSelfReviewFiles(target, plan, date) {
   write(selfReviewPaths.delegation, delegationMarkdown(date));
   write(selfReviewPaths.automations, automationsMarkdown(plan, date));
   write(`${selfReviewPaths.reports}/.gitkeep`, "");
-  for (const script of [selfReviewPaths.weightScript, selfReviewPaths.statsScript]) {
+  for (const script of [selfReviewPaths.weightScript, selfReviewPaths.statsScript, selfReviewPaths.historyScript]) {
     fs.mkdirSync(path.dirname(path.join(target, script)), { recursive: true });
     fs.copyFileSync(path.join(scriptsDirectory, path.basename(script)), path.join(target, script));
   }

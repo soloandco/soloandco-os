@@ -223,6 +223,8 @@ test("self-review loop: daily log, rubric outside AGENTS.md, three review tables
     assert(daily.includes("| 날짜 | 폴더 | 종류 | 내용 | 근거 |"));
     for (const kind of statsKinds) assert(daily.includes(`- \`${kind}\``), kind);
     assert(fs.existsSync(path.join(target, "영역", "운영", "점검리포트", ".gitkeep")));
+    assert(fs.existsSync(path.join(target, ".soloandco", "history.mjs")));
+    assert.match(read("영역", "운영", "자가평가_기준.md"), /## 과거 기록으로 첫 점검[\s\S]*node \.soloandco\/history\.mjs --folder/);
 
     const rubric = read("영역", "운영", "자가평가_기준.md");
     for (const item of ["기록 연속성", "반복 지적", "사람 대기", "규칙의 형태", "검사의 정직성", "정본 읽기", "자동화 상태", "손 반복", "군살", "지침 무게"]) {

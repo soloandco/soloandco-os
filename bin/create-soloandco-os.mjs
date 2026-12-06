@@ -166,6 +166,7 @@ async function main() {
       ? `Linked folders: ${linked} listed in 영역/운영/연결폴더.md. Run node .soloandco/folders.mjs link --all to leave a note in each\n`
       : "Linked folders: none. Add code or video folders later with node .soloandco/folders.mjs link <path>\n",
   );
+  process.stdout.write("First review from past records: after onboarding, say 「과거 기록으로 점검」 (reads past Claude Code and Codex sessions with node .soloandco/history.mjs)\n");
 }
 
 main().catch((error) => {

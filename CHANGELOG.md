@@ -4,6 +4,10 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ## [Unreleased]
 
+### Added
+
+- review from past records: `.soloandco/history.mjs` reads the Claude Code and Codex sessions opened in the workspace (including Codex's zstd-compressed archive on Node 22.15+), its commits, and an existing work log, and prints correction candidates, waits, repeated instructions, unlogged days, and a per-month breakdown. Scheduled-task, sub-agent, approval-reviewer, and `codex exec` sessions are left out. Read-only, nothing saved, excerpts cut to 80 characters with tokens and e-mail addresses masked. The rubric gains a 「과거 기록으로 첫 점검」 section that writes `점검리포트/<date>-과거기록.md` and never backfills the daily log
+
 ## [0.2.0] - 2026-12-06
 
 ### Removed
