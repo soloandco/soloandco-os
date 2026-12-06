@@ -109,6 +109,14 @@ Requires Node.js 20 or later. No `npm install` needed.
 
 > New to the terminal? Give this README's URL to Codex or Claude Code and say "install this as described". It will handle Node.js and the workspace.
 
+One line, without cloning (runs straight from GitHub):
+
+```bash
+npx github:soloandco/soloandco-os --preset solo-founder --target ./my-business-os --name "My Business"
+```
+
+To change the code or generate from an interview, clone the repository:
+
 ```bash
 git clone https://github.com/soloandco/soloandco-os.git
 cd soloandco-os
@@ -202,7 +210,7 @@ test/      generation, validation, and safety tests
 - Interactive CLI
 - Anonymization check and public export tool
 - Preset updates and migrations
-- npm `create-soloandco-os` release
+- npm `create-soloandco-os` release (once there are more users; install from GitHub for now)
 - An English workspace preset
 
 ## Support and contributions

@@ -133,6 +133,14 @@ Node.js 20 이상이 필요합니다. 생성기는 `npm install` 없이 바로 �
 
 > 터미널이 낯설면 Codex나 Claude Code에 이 README 주소를 주고 「이대로 설치해 줘」라고 하면 됩니다. Node.js 설치부터 워크스페이스 생성까지 대신 진행합니다.
 
+저장소를 받지 않고 한 줄로 만들 수 있습니다. 깃허브에서 바로 받아 실행합니다.
+
+```bash
+npx github:soloandco/soloandco-os --preset solo-founder --target ./my-business-os --name "My Business"
+```
+
+코드를 고치거나 인터뷰로 만들려면 저장소를 받습니다.
+
 ```bash
 git clone https://github.com/soloandco/soloandco-os.git
 cd soloandco-os
@@ -263,7 +271,7 @@ test/       생성·검증·안전 테스트
 - 대화형 CLI
 - 익명화 검사와 공개 내보내기 도구
 - 프리셋 업데이트·마이그레이션
-- npm `create-soloandco-os` 배포
+- npm `create-soloandco-os` 배포(사용자가 늘면. 지금은 깃허브에서 바로 설치)
 
 ## 지원과 기여 범위
 
