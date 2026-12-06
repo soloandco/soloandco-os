@@ -1,0 +1,60 @@
+<!doctype html>
+<!-- Source for hero.png and social-preview.png. Fictional data. Render with headless Chrome: --headless=new --hide-scrollbars --window-size=1280,640, scale factor 1 for social-preview.png and 2 for hero.png -->
+<html lang="en"><head><meta charset="utf-8">
+<style>
+:root{--paper:#EEF1F5;--sheet:#FFFFFF;--ink:#1B2430;--muted:#5B6675;--line:#D9DEE6;--red:#D6453D;--green:#2E9E6A;--grey:#A3ACB8;--indigo:#3B4CCA}
+*{box-sizing:border-box;margin:0}
+body{font-family:"Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--paper);word-break:keep-all;overflow-wrap:break-word}
+.stage{display:flex;gap:56px;align-items:center;padding:48px 56px;width:1280px;height:640px}
+.pitch{flex:1}
+.pitch .brand{font:600 18px "Cascadia Mono",Consolas,monospace;color:var(--indigo);letter-spacing:.02em}
+.pitch h1{font-size:54px;line-height:1.08;font-weight:700;margin:18px 0 22px;letter-spacing:-.02em}
+.pitch p{font-size:22px;line-height:1.45;color:var(--muted)}
+.pitch code{font:600 19px "Cascadia Mono",Consolas,monospace;background:var(--sheet);border:1px solid var(--line);padding:10px 14px;border-radius:8px;display:inline-block;margin-top:26px;color:var(--ink)}
+.sheet{background:var(--sheet);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 40px -24px rgba(27,36,48,.35);padding:26px 30px;width:600px}
+.head{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--line);padding-bottom:12px}
+.head b{font-size:20px}
+.head span{font:13px "Cascadia Mono",Consolas,monospace;color:var(--muted)}
+.src{font-size:13px;color:var(--muted);margin:10px 0 16px}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 10px}
+.dec{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin-bottom:18px}
+.tag{font:600 11px "Cascadia Mono",Consolas,monospace;color:var(--indigo);border:1px solid #C9CEF2;background:#F1F2FC;border-radius:5px;padding:3px 7px;align-self:start;margin-top:2px;white-space:nowrap}
+.dec div{font-size:15px;line-height:1.35}
+.dec small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+.sig{display:grid;grid-template-columns:1fr 1fr;gap:7px 24px}
+.sig span{font-size:14px;display:flex;align-items:center;gap:8px}
+.sig i{width:12px;height:12px;border-radius:50%;flex:none}
+.r{background:var(--red)}.g{background:var(--green)}.u{background:transparent;border:2px dashed var(--grey)}
+.legend{font-size:12px;color:var(--muted);margin-top:14px;display:flex;gap:16px}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend i{width:10px;height:10px;border-radius:50%;display:inline-block}
+</style></head>
+<body>
+<div class="stage">
+  <div class="pitch">
+    <div class="brand">solo &amp; co os</div>
+    <h1>Your AI workflow, reviewed from its own records.</h1>
+    <p>Reads your past Claude Code and Codex sessions and commits, then proposes up to three changes. Only what you approve is applied.</p>
+    <code>npx github:soloandco/soloandco-os</code>
+  </div>
+  <div class="sheet">
+    <div class="head"><b>Review report</b><span>2026-12-06 · from past records</span></div>
+    <p class="src">Read on this computer: 48 sessions, 310 commits, 4 months of work log. Example data.</p>
+    <h2>Decisions for you · 3</h2>
+    <div class="dec">
+      <span class="tag">check</span><div>Match the request list before calling a video done<small>9 reworks in 3 weeks. "Make sure this isn't missed again" said twice</small></div>
+      <span class="tag">automation</span><div>Each morning, confirm last night's scheduled posts went out<small>Two missed posts were found by hand, not by the system</small></div>
+      <span class="tag">removal</span><div>Stop loading 22 unrelated skills in this folder<small>80% of what every session reads is not about this work</small></div>
+    </div>
+    <h2>10 signals</h2>
+    <div class="sig">
+      <span><i class="r"></i>Record continuity</span><span><i class="r"></i>Repeated corrections</span>
+      <span><i class="r"></i>Waiting on you</span><span><i class="u"></i>Rule form</span>
+      <span><i class="g"></i>Honest checks</span><span><i class="g"></i>Reads the source</span>
+      <span><i class="r"></i>Automation state</span><span><i class="g"></i>Manual repetition</span>
+      <span><i class="u"></i>Unused rules</span><span><i class="r"></i>Instruction weight</span>
+    </div>
+    <div class="legend"><span><i class="r"></i>needs a fix</span><span><i class="g"></i>fine, with evidence</span><span><i class="u" style="width:10px;height:10px"></i>no evidence yet</span></div>
+  </div>
+</div>
+</body></html>
